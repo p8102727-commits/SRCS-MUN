@@ -1,0 +1,6 @@
+{
+  "name": "SRCS MUN 2027 Document Archive",
+  "description": "Placeholder archive for Shri Ram Centennial School, Patna Model United Nations 2027 official notice, delegate passes, and committee certificates. Only the announcement notice image is downloadable for WhatsApp sharing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
