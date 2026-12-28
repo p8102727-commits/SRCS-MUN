@@ -11,9 +11,14 @@ export function Header({ onNoticeDownload }: HeaderProps) {
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
         <a
           href="#notice"
-          className="font-serif text-xl font-semibold tracking-tight text-ink whitespace-nowrap shrink-0 sm:text-2xl"
+          className="inline-flex items-center gap-2.5 font-serif text-xl font-semibold tracking-tight text-ink whitespace-nowrap shrink-0 sm:text-2xl"
         >
-          SRCS MUN 2027
+          <img
+            src="/assets/previews/srcs-logo.png"
+            alt="Shri Ram Centennial School logo"
+            className="h-9 w-9 shrink-0 object-contain sm:h-10 sm:w-10"
+          />
+          <span>SRCS MUN 2027</span>
         </a>
 
         <nav

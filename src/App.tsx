@@ -132,9 +132,16 @@ export default function App() {
         >
           <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-4 sm:px-6 lg:grid-cols-12 lg:gap-14 lg:px-8">
             <div className="lg:col-span-7">
-              <p className="text-xs font-medium uppercase tracking-widest text-brass">
-                Shri Ram Centennial School, Patna · CBSE Affiliated
-              </p>
+              <div className="flex items-center gap-3">
+                <img
+                  src="/assets/previews/srcs-logo.png"
+                  alt="Shri Ram Centennial School crest"
+                  className="h-12 w-12 shrink-0 object-contain sm:h-14 sm:w-14"
+                />
+                <p className="text-xs font-medium uppercase tracking-widest text-brass">
+                  Shri Ram Centennial School, Patna · CBSE Affiliated
+                </p>
+              </div>
 
               <h1
                 id="hero-heading"
@@ -255,13 +262,20 @@ export default function App() {
 
       <footer className="border-t border-hairline bg-ivory py-12">
         <div className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 sm:px-6 md:grid-cols-3 lg:px-8">
-          <div>
-            <p className="font-serif text-xl font-semibold text-ink">
-              Shri Ram Centennial School, Patna
-            </p>
-            <p className="mt-2 text-sm leading-relaxed text-muted">
-              Bhogipur, Near Sahpur, Jaganpura, Patna, Bihar – 804453
-            </p>
+          <div className="flex items-start gap-3">
+            <img
+              src="/assets/previews/srcs-logo.png"
+              alt="Shri Ram Centennial School logo"
+              className="h-11 w-11 shrink-0 object-contain"
+            />
+            <div>
+              <p className="font-serif text-xl font-semibold text-ink">
+                Shri Ram Centennial School, Patna
+              </p>
+              <p className="mt-1.5 text-sm leading-relaxed text-muted">
+                Bhogipur, Near Sahpur, Jaganpura, Patna, Bihar – 804453
+              </p>
+            </div>
           </div>
 
           <div>
