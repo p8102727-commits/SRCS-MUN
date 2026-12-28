@@ -15,6 +15,7 @@ export interface NoticeAsset {
   dimensions: string;
   fileType: string;
   downloadable: true;
+  shareable: true;
 }
 
 export interface CommitteeInfo {
@@ -37,11 +38,12 @@ export interface PassPair {
   strength: string;
   frontPageNumber: number;
   backPageNumber: number;
-  frontSrc: string;
-  backSrc: string;
+  frontApiPath: string;
+  backApiPath: string;
   frontAlt: string;
   backAlt: string;
   downloadable: false;
+  shareable: false;
 }
 
 export interface CertificateItem {
@@ -52,10 +54,11 @@ export interface CertificateItem {
   award: string;
   committeeName: string;
   committeeShort: string;
-  previewSrc: string;
+  apiPath: string;
   alt: string;
   signatories: string;
   downloadable: false;
+  shareable: false;
 }
 
 export const NOTICE_ASSET: NoticeAsset = {
@@ -63,12 +66,13 @@ export const NOTICE_ASSET: NoticeAsset = {
   id: 'announcement-notice',
   title: 'Official Announcement Notice',
   subtitle: 'Intra-School Model United Nations · January 2027',
-  previewSrc: '/assets/previews/notice-preview.jpg',
-  downloadSrc: '/assets/aistudio/1798035459945_27df5904.png',
+  previewSrc: '/api/documents/notice/preview',
+  downloadSrc: '/api/documents/notice/download',
   downloadFilename: 'SRCS_MUN_2027_Announcement_Notice.png',
   dimensions: '3844 × 5439 px',
   fileType: 'PNG Image',
   downloadable: true,
+  shareable: true,
 };
 
 export const COMMITTEE_FILTERS: Array<{ id: CommitteeFilter; label: string }> = [
@@ -148,11 +152,12 @@ export const PASS_PAIRS: PassPair[] = [
     strength: '30 Member States',
     frontPageNumber: 1,
     backPageNumber: 2,
-    frontSrc: '/assets/previews/passes/page-01.jpg',
-    backSrc: '/assets/previews/passes/page-02.jpg',
+    frontApiPath: '/api/documents/protected/pass/1',
+    backApiPath: '/api/documents/protected/pass/2',
     frontAlt: 'SRCS MUN 2027 UN Women official delegate pass front side',
     backAlt: 'SRCS MUN 2027 UN Women delegate credentials back side',
     downloadable: false,
+    shareable: false,
   },
   {
     kind: 'pass',
@@ -163,11 +168,12 @@ export const PASS_PAIRS: PassPair[] = [
     strength: '24 Member States',
     frontPageNumber: 3,
     backPageNumber: 4,
-    frontSrc: '/assets/previews/passes/page-03.jpg',
-    backSrc: '/assets/previews/passes/page-04.jpg',
+    frontApiPath: '/api/documents/protected/pass/3',
+    backApiPath: '/api/documents/protected/pass/4',
     frontAlt: 'SRCS MUN 2027 UNSC official delegate pass front side',
     backAlt: 'SRCS MUN 2027 UNSC delegate credentials back side',
     downloadable: false,
+    shareable: false,
   },
   {
     kind: 'pass',
@@ -178,11 +184,12 @@ export const PASS_PAIRS: PassPair[] = [
     strength: '50 Members',
     frontPageNumber: 5,
     backPageNumber: 6,
-    frontSrc: '/assets/previews/passes/page-05.jpg',
-    backSrc: '/assets/previews/passes/page-06.jpg',
+    frontApiPath: '/api/documents/protected/pass/5',
+    backApiPath: '/api/documents/protected/pass/6',
     frontAlt: 'SRCS MUN 2027 JPC official member pass front side',
     backAlt: 'SRCS MUN 2027 JPC member credentials back side',
     downloadable: false,
+    shareable: false,
   },
   {
     kind: 'pass',
@@ -193,11 +200,12 @@ export const PASS_PAIRS: PassPair[] = [
     strength: '15 Members',
     frontPageNumber: 7,
     backPageNumber: 8,
-    frontSrc: '/assets/previews/passes/page-07.jpg',
-    backSrc: '/assets/previews/passes/page-08.jpg',
+    frontApiPath: '/api/documents/protected/pass/7',
+    backApiPath: '/api/documents/protected/pass/8',
     frontAlt: 'SRCS MUN 2027 International Press official press pass front side',
     backAlt: 'SRCS MUN 2027 International Press credentials back side',
     downloadable: false,
+    shareable: false,
   },
 ];
 
@@ -210,10 +218,11 @@ export const CERTIFICATES: CertificateItem[] = [
     award: 'Best Delegate',
     committeeName: 'United Nations Women',
     committeeShort: 'UNW',
-    previewSrc: '/assets/previews/certificates/page-01.jpg',
+    apiPath: '/api/documents/protected/certificate/1',
     alt: 'UN Women Best Delegate certificate preview',
     signatories: 'Shourya Shree · Principal · Riya Bulbul',
     downloadable: false,
+    shareable: false,
   },
   {
     kind: 'certificate',
@@ -223,10 +232,11 @@ export const CERTIFICATES: CertificateItem[] = [
     award: 'High Commodation',
     committeeName: 'United Nations Women',
     committeeShort: 'UNW',
-    previewSrc: '/assets/previews/certificates/page-02.jpg',
+    apiPath: '/api/documents/protected/certificate/2',
     alt: 'UN Women High Commodation certificate preview',
     signatories: 'Shourya Shree · Principal · Riya Bulbul',
     downloadable: false,
+    shareable: false,
   },
   {
     kind: 'certificate',
@@ -236,10 +246,11 @@ export const CERTIFICATES: CertificateItem[] = [
     award: 'Special Mention',
     committeeName: 'United Nations Women',
     committeeShort: 'UNW',
-    previewSrc: '/assets/previews/certificates/page-03.jpg',
+    apiPath: '/api/documents/protected/certificate/3',
     alt: 'UN Women Special Mention certificate preview',
     signatories: 'Shourya Shree · Principal · Riya Bulbul',
     downloadable: false,
+    shareable: false,
   },
   {
     kind: 'certificate',
@@ -249,10 +260,11 @@ export const CERTIFICATES: CertificateItem[] = [
     award: 'Best Delegate',
     committeeName: 'United Nations Security Council',
     committeeShort: 'UNSC',
-    previewSrc: '/assets/previews/certificates/page-04.jpg',
+    apiPath: '/api/documents/protected/certificate/4',
     alt: 'UN Security Council Best Delegate certificate preview',
     signatories: 'Atharv Raj · Principal · Suhasi Sri',
     downloadable: false,
+    shareable: false,
   },
   {
     kind: 'certificate',
@@ -262,10 +274,11 @@ export const CERTIFICATES: CertificateItem[] = [
     award: 'High Commodation',
     committeeName: 'United Nations Security Council',
     committeeShort: 'UNSC',
-    previewSrc: '/assets/previews/certificates/page-05.jpg',
+    apiPath: '/api/documents/protected/certificate/5',
     alt: 'UN Security Council High Commodation certificate preview',
     signatories: 'Atharv Raj · Principal · Suhasi Sri',
     downloadable: false,
+    shareable: false,
   },
   {
     kind: 'certificate',
@@ -275,10 +288,11 @@ export const CERTIFICATES: CertificateItem[] = [
     award: 'Special Mention',
     committeeName: 'United Nations Security Council',
     committeeShort: 'UNSC',
-    previewSrc: '/assets/previews/certificates/page-06.jpg',
+    apiPath: '/api/documents/protected/certificate/6',
     alt: 'UN Security Council Special Mention certificate preview',
     signatories: 'Atharv Raj · Principal · Suhasi Sri',
     downloadable: false,
+    shareable: false,
   },
   {
     kind: 'certificate',
@@ -288,10 +302,11 @@ export const CERTIFICATES: CertificateItem[] = [
     award: 'Best Delegate',
     committeeName: 'Joint Parliamentary Committee',
     committeeShort: 'JPC',
-    previewSrc: '/assets/previews/certificates/page-07.jpg',
+    apiPath: '/api/documents/protected/certificate/7',
     alt: 'Joint Parliamentary Committee Best Delegate certificate preview',
     signatories: 'Shourya Agarwal · Principal · (still waiting)',
     downloadable: false,
+    shareable: false,
   },
   {
     kind: 'certificate',
@@ -301,10 +316,11 @@ export const CERTIFICATES: CertificateItem[] = [
     award: 'High Commodation',
     committeeName: 'Joint Parliamentary Committee',
     committeeShort: 'JPC',
-    previewSrc: '/assets/previews/certificates/page-08.jpg',
+    apiPath: '/api/documents/protected/certificate/8',
     alt: 'Joint Parliamentary Committee High Commodation certificate preview',
     signatories: 'Shourya Agarwal · Principal · (still waiting)',
     downloadable: false,
+    shareable: false,
   },
   {
     kind: 'certificate',
@@ -314,10 +330,11 @@ export const CERTIFICATES: CertificateItem[] = [
     award: 'Special Mention',
     committeeName: 'Joint Parliamentary Committee',
     committeeShort: 'JPC',
-    previewSrc: '/assets/previews/certificates/page-09.jpg',
+    apiPath: '/api/documents/protected/certificate/9',
     alt: 'Joint Parliamentary Committee Special Mention certificate preview',
     signatories: 'Shourya Agarwal · Principal · (still waiting)',
     downloadable: false,
+    shareable: false,
   },
   {
     kind: 'certificate',
@@ -327,10 +344,11 @@ export const CERTIFICATES: CertificateItem[] = [
     award: 'Best Journalist',
     committeeName: 'International Press',
     committeeShort: 'IP',
-    previewSrc: '/assets/previews/certificates/page-10.jpg',
+    apiPath: '/api/documents/protected/certificate/10',
     alt: 'International Press Best Journalist certificate preview',
     signatories: 'Shresth Sharma · Principal · Deelisha Khandelwal',
     downloadable: false,
+    shareable: false,
   },
   {
     kind: 'certificate',
@@ -340,10 +358,11 @@ export const CERTIFICATES: CertificateItem[] = [
     award: 'Best Photographer',
     committeeName: 'International Press',
     committeeShort: 'IP',
-    previewSrc: '/assets/previews/certificates/page-11.jpg',
+    apiPath: '/api/documents/protected/certificate/11',
     alt: 'International Press Best Photographer certificate preview',
     signatories: 'Shresth Sharma · Principal · Deelisha Khandelwal',
     downloadable: false,
+    shareable: false,
   },
   {
     kind: 'certificate',
@@ -353,10 +372,11 @@ export const CERTIFICATES: CertificateItem[] = [
     award: 'High Commodation · Photography & Videography',
     committeeName: 'International Press',
     committeeShort: 'IP',
-    previewSrc: '/assets/previews/certificates/page-12.jpg',
+    apiPath: '/api/documents/protected/certificate/12',
     alt: 'International Press High Commodation Photography and Videography certificate preview',
     signatories: 'Shresth Sharma · Principal · Deelisha Khandelwal',
     downloadable: false,
+    shareable: false,
   },
   {
     kind: 'certificate',
@@ -366,10 +386,11 @@ export const CERTIFICATES: CertificateItem[] = [
     award: 'High Commodation · Journalism',
     committeeName: 'International Press',
     committeeShort: 'IP',
-    previewSrc: '/assets/previews/certificates/page-13.jpg',
+    apiPath: '/api/documents/protected/certificate/13',
     alt: 'International Press High Commodation Journalism certificate preview',
     signatories: 'Shresth Sharma · Principal · Deelisha Khandelwal',
     downloadable: false,
+    shareable: false,
   },
 ];
 

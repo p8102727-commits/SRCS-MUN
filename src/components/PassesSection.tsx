@@ -17,10 +17,16 @@ import { ProtectedPreview } from './ProtectedPreview';
 export type PassFace = 'front' | 'back';
 
 interface PassesSectionProps {
+  sessionToken: string | null;
+  onAuthExpired: () => void;
   onOpenPass: (pass: PassPair, face: PassFace) => void;
 }
 
-export function PassesSection({ onOpenPass }: PassesSectionProps) {
+export function PassesSection({
+  sessionToken,
+  onAuthExpired,
+  onOpenPass,
+}: PassesSectionProps) {
   const [filter, setFilter] = useState<CommitteeFilter>('all');
   const [faces, setFaces] = useState<Record<string, PassFace>>({});
 
@@ -54,8 +60,8 @@ export function PassesSection({ onOpenPass }: PassesSectionProps) {
             <p className="mt-2 flex items-center gap-1.5 text-sm text-muted">
               <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>
-                8 double-sided pass pages shown for preview only. Downloads are
-                disabled.
+                8 double-sided pass pages shown for preview only. Downloads and
+                sharing are disabled.
               </span>
             </p>
           </div>
@@ -63,7 +69,7 @@ export function PassesSection({ onOpenPass }: PassesSectionProps) {
           <div
             role="tablist"
             aria-label="Filter passes by committee"
-            className="flex flex-wrap items-center gap-1 bg-linen p-1"
+            className="no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto bg-linen p-1"
           >
             {COMMITTEE_FILTERS.map((tab) => {
               const isActive = filter === tab.id;
@@ -90,11 +96,11 @@ export function PassesSection({ onOpenPass }: PassesSectionProps) {
           </div>
         </div>
 
-        <div className="mt-10 grid grid-cols-1 gap-8 md:grid-cols-2">
+        <div className="mt-10 grid grid-cols-1 gap-6 sm:gap-8 md:grid-cols-2">
           {visiblePasses.map((pass) => {
             const activeFace = getFace(pass.id);
-            const currentSrc =
-              activeFace === 'front' ? pass.frontSrc : pass.backSrc;
+            const currentApiPath =
+              activeFace === 'front' ? pass.frontApiPath : pass.backApiPath;
             const currentAlt =
               activeFace === 'front' ? pass.frontAlt : pass.backAlt;
             const currentPage =
@@ -105,15 +111,15 @@ export function PassesSection({ onOpenPass }: PassesSectionProps) {
             return (
               <article
                 key={pass.id}
-                className="flex flex-col border border-hairline bg-paper p-5 sm:p-6"
+                className="flex flex-col border border-hairline bg-paper p-4 sm:p-6"
               >
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-xs text-muted">
                       {pass.passType} ·{' '}
                       <span className="tabular-nums">{pass.strength}</span>
                     </p>
-                    <h3 className="mt-0.5 font-serif text-2xl font-semibold text-ink">
+                    <h3 className="mt-0.5 font-serif text-xl font-semibold text-ink sm:text-2xl">
                       {pass.title}
                     </h3>
                   </div>
@@ -153,11 +159,13 @@ export function PassesSection({ onOpenPass }: PassesSectionProps) {
                   className="group relative block w-full overflow-hidden border border-hairline bg-ivory text-left shadow-xs transition-colors hover:border-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
                 >
                   <ProtectedPreview
-                    src={currentSrc}
+                    apiPath={currentApiPath}
+                    sessionToken={sessionToken}
                     alt={currentAlt}
                     aspectClassName="aspect-[485/306]"
                     objectFitClassName="object-cover"
                     titleFallback={pass.title}
+                    onAuthExpired={onAuthExpired}
                   />
                 </button>
 

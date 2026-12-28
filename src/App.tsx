@@ -1,321 +1,536 @@
-import { useCallback, useMemo, useState } from 'react';
-import { Check, Download, Expand } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Download, Expand, Share2 } from 'lucide-react';
 import {
-  ARCHIVE_PDF_COUNTS,
   CERTIFICATES,
+  COMMITTEES,
   NOTICE_ASSET,
   PASS_PAIRS,
   type CertificateItem,
+  type CommitteeId,
+  type CommitteeInfo,
   type PassPair,
 } from './data/munArchive';
-import { formatPageLabel, stepIndex } from './utils/archiveFilter';
+import { stepIndex } from './utils/archiveFilter';
+import {
+  INITIAL_PRELOAD_MAX_MS,
+  archiveImageCache,
+  getArchiveAssetDescriptors,
+} from './utils/imagePreloader';
 import { Header } from './components/Header';
 import { CommitteesSection } from './components/CommitteesSection';
 import { PassesSection, type PassFace } from './components/PassesSection';
 import { CertificatesSection } from './components/CertificatesSection';
 import {
   DocumentLightbox,
-  type LightboxEntry,
+  type LightboxView,
 } from './components/DocumentLightbox';
+import { PenguinSecurityOverlay } from './components/PenguinSecurityOverlay';
+import { LoadingNotice } from './components/LoadingNotice';
 
-type LightboxState =
+type ModalState =
   | { mode: 'notice' }
-  | { mode: 'passes'; index: number }
-  | { mode: 'certificates'; index: number }
+  | { mode: 'committee'; committeeId: CommitteeId; certificateIndex: number }
   | null;
 
+interface SessionPayload {
+  token: string;
+  expiresAt: number;
+}
+
 export default function App() {
-  const [lightbox, setLightbox] = useState<LightboxState>(null);
-  const [downloadedNotice, setDownloadedNotice] = useState(false);
+  const [modal, setModal] = useState<ModalState>(null);
+  const [noticeStatus, setNoticeStatus] = useState<string | null>(null);
+  const [sessionToken, setSessionToken] = useState<string | null>(null);
+  const [loadingVisible, setLoadingVisible] = useState(true);
+  const [loadingMounted, setLoadingMounted] = useState(true);
+  const [preloadProgress, setPreloadProgress] = useState(() => ({
+    loaded: 0,
+    total: getArchiveAssetDescriptors().length,
+  }));
+  const [securityActive, setSecurityActive] = useState(false);
+  const [securityReason, setSecurityReason] = useState('Screenshot detected');
+  const [securityCount, setSecurityCount] = useState(0);
+  const refreshTimerRef = useRef<number | null>(null);
+  const initialPreloadDoneRef = useRef(false);
+
+  const finishInitialLoading = useCallback(() => {
+    setLoadingVisible(false);
+    window.setTimeout(() => {
+      setLoadingMounted(false);
+    }, 180);
+  }, []);
+
+  const requestSession = useCallback(async (): Promise<string | null> => {
+    try {
+      const response = await fetch('/api/session', {
+        method: 'POST',
+        cache: 'no-store',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+      if (!response.ok) {
+        return null;
+      }
+      const data = (await response.json()) as SessionPayload;
+      if (typeof data.token !== 'string' || typeof data.expiresAt !== 'number') {
+        return null;
+      }
+      setSessionToken(data.token);
+
+      if (refreshTimerRef.current !== null) {
+        window.clearTimeout(refreshTimerRef.current);
+      }
+      const msUntilRefresh = Math.max(30_000, data.expiresAt - Date.now() - 120_000);
+      refreshTimerRef.current = window.setTimeout(() => {
+        void requestSession();
+      }, msUntilRefresh);
+
+      return data.token;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    // Hard ceiling inside the 2-second budget including fade-out
+    const hardTimeoutId = window.setTimeout(() => {
+      if (active) {
+        finishInitialLoading();
+      }
+    }, Math.max(1000, INITIAL_PRELOAD_MAX_MS - 200));
+
+    void (async () => {
+      const token = await requestSession();
+      if (!active || !token || initialPreloadDoneRef.current) {
+        finishInitialLoading();
+        return;
+      }
+      initialPreloadDoneRef.current = true;
+      await archiveImageCache.preloadAll(token, {
+        maxWaitMs: Math.max(1000, INITIAL_PRELOAD_MAX_MS - 200),
+        onProgress: (loaded, total) => {
+          if (active) {
+            setPreloadProgress({ loaded, total });
+          }
+        },
+      });
+      if (active) {
+        window.clearTimeout(hardTimeoutId);
+        finishInitialLoading();
+      }
+    })();
+
+    return () => {
+      active = false;
+      window.clearTimeout(hardTimeoutId);
+      if (refreshTimerRef.current !== null) {
+        window.clearTimeout(refreshTimerRef.current);
+      }
+    };
+  }, [requestSession, finishInitialLoading]);
 
   const handleNoticeDownload = useCallback(() => {
-    setDownloadedNotice(true);
+    setNoticeStatus(
+      `Announcement notice download started (${NOTICE_ASSET.downloadFilename})`,
+    );
   }, []);
 
-  const noticeEntries = useMemo<LightboxEntry[]>(
-    () => [
-      {
-        kind: 'notice',
-        title: NOTICE_ASSET.title,
-        subtitle: NOTICE_ASSET.subtitle,
-        previewSrc: NOTICE_ASSET.previewSrc,
-        alt: 'Shri Ram Centennial School Patna Model United Nations January 2027 announcement notice',
-        meta: `${NOTICE_ASSET.fileType} · ${NOTICE_ASSET.dimensions}`,
-        downloadSrc: NOTICE_ASSET.downloadSrc,
-        downloadFilename: NOTICE_ASSET.downloadFilename,
-      },
-    ],
-    [],
-  );
+  const handleNoticeShare = useCallback(async () => {
+    try {
+      const response = await fetch(NOTICE_ASSET.downloadSrc, {
+        cache: 'no-store',
+      });
+      if (!response.ok) {
+        throw new Error('Notice download unavailable');
+      }
+      const blob = await response.blob();
+      const file = new File([blob], NOTICE_ASSET.downloadFilename, {
+        type: 'image/png',
+      });
 
-  const passEntries = useMemo<LightboxEntry[]>(() => {
-    const items: LightboxEntry[] = [];
-    for (const pass of PASS_PAIRS) {
-      items.push({
-        kind: 'pass',
-        title: `${pass.title} — Front`,
-        subtitle: `${pass.passType} · ${pass.strength}`,
-        previewSrc: pass.frontSrc,
-        alt: pass.frontAlt,
-        meta: formatPageLabel(pass.frontPageNumber, ARCHIVE_PDF_COUNTS.passPages),
-      });
-      items.push({
-        kind: 'pass',
-        title: `${pass.title} — Credentials`,
-        subtitle: `${pass.passType} · ${pass.strength}`,
-        previewSrc: pass.backSrc,
-        alt: pass.backAlt,
-        meta: formatPageLabel(pass.backPageNumber, ARCHIVE_PDF_COUNTS.passPages),
-      });
+      if (
+        typeof navigator.share === 'function' &&
+        (typeof navigator.canShare !== 'function' ||
+          navigator.canShare({ files: [file] }))
+      ) {
+        await navigator.share({
+          title: 'SRCS MUN 2027 — Official Announcement Notice',
+          text: 'Shri Ram Centennial School, Patna — Model United Nations 2027 official announcement notice.',
+          files: [file],
+        });
+        setNoticeStatus('Announcement notice shared.');
+        return;
+      }
+
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = NOTICE_ASSET.downloadFilename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setNoticeStatus(
+        'Direct sharing is unavailable on this browser — notice downloaded instead.',
+      );
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        return;
+      }
+      setNoticeStatus('Could not share notice right now. Please use the download button.');
     }
-    return items;
   }, []);
 
-  const certificateEntries = useMemo<LightboxEntry[]>(
-    () =>
-      CERTIFICATES.map((cert) => ({
-        kind: 'certificate',
-        title: cert.award,
-        subtitle: cert.committeeName,
-        previewSrc: cert.previewSrc,
-        alt: cert.alt,
-        meta: formatPageLabel(
-          cert.pageNumber,
-          ARCHIVE_PDF_COUNTS.certificatePages,
-        ),
-      })),
-    [],
-  );
+  const handleSecurityTrigger = useCallback((reason: string) => {
+    setSecurityReason(reason);
+    setSecurityActive(true);
+    setSecurityCount((count) => count + 1);
+  }, []);
 
-  const handleOpenPass = useCallback((pass: PassPair, face: PassFace) => {
-    const pageNumber =
-      face === 'front' ? pass.frontPageNumber : pass.backPageNumber;
-    setLightbox({ mode: 'passes', index: pageNumber - 1 });
+  const handleSecurityRestore = useCallback(() => {
+    setSecurityActive(false);
+  }, []);
+
+  const handleOpenCommittee = useCallback((committee: CommitteeInfo) => {
+    setModal({
+      mode: 'committee',
+      committeeId: committee.id,
+      certificateIndex: 0,
+    });
+  }, []);
+
+  const handleOpenPass = useCallback((pass: PassPair, _face: PassFace) => {
+    setModal({
+      mode: 'committee',
+      committeeId: pass.committeeId,
+      certificateIndex: 0,
+    });
   }, []);
 
   const handleOpenCertificate = useCallback((certificate: CertificateItem) => {
-    setLightbox({ mode: 'certificates', index: certificate.pageNumber - 1 });
+    const committeeCerts = CERTIFICATES.filter(
+      (item) => item.committeeId === certificate.committeeId,
+    );
+    const idx = Math.max(
+      0,
+      committeeCerts.findIndex((item) => item.id === certificate.id),
+    );
+    setModal({
+      mode: 'committee',
+      committeeId: certificate.committeeId,
+      certificateIndex: idx,
+    });
   }, []);
 
-  const activeEntries =
-    lightbox?.mode === 'notice'
-      ? noticeEntries
-      : lightbox?.mode === 'passes'
-        ? passEntries
-        : lightbox?.mode === 'certificates'
-          ? certificateEntries
-          : [];
-
-  const activeIndex =
-    lightbox === null ? null : lightbox.mode === 'notice' ? 0 : lightbox.index;
-
-  const handleNavigate = useCallback((delta: number) => {
-    setLightbox((prev) => {
-      if (!prev || prev.mode === 'notice') {
+  const handleStepCertificate = useCallback((delta: number) => {
+    setModal((prev) => {
+      if (!prev || prev.mode !== 'committee') {
         return prev;
       }
-      const length =
-        prev.mode === 'passes' ? passEntries.length : certificateEntries.length;
-      return { ...prev, index: stepIndex(prev.index, delta, length) };
+      const committeeCerts = CERTIFICATES.filter(
+        (item) => item.committeeId === prev.committeeId,
+      );
+      return {
+        ...prev,
+        certificateIndex: stepIndex(
+          prev.certificateIndex,
+          delta,
+          committeeCerts.length,
+        ),
+      };
     });
-  }, [passEntries.length, certificateEntries.length]);
+  }, []);
+
+  const activeLightboxView = useMemo<LightboxView>(() => {
+    if (!modal) {
+      return null;
+    }
+    if (modal.mode === 'notice') {
+      return { kind: 'notice', notice: NOTICE_ASSET };
+    }
+    const committee = COMMITTEES.find((item) => item.id === modal.committeeId);
+    const pass = PASS_PAIRS.find((item) => item.committeeId === modal.committeeId);
+    const certificates = CERTIFICATES.filter(
+      (item) => item.committeeId === modal.committeeId,
+    );
+    if (!committee || !pass || certificates.length === 0) {
+      return null;
+    }
+    return {
+      kind: 'committee',
+      committee,
+      certificates,
+      certificateIndex: modal.certificateIndex,
+      pass,
+    };
+  }, [modal]);
+
+  const cachedNoticePreview =
+    archiveImageCache.get(NOTICE_ASSET.previewSrc) ?? NOTICE_ASSET.previewSrc;
 
   return (
     <div className="min-h-screen bg-paper text-ink">
-      <Header onNoticeDownload={handleNoticeDownload} />
+      {loadingMounted && (
+        <LoadingNotice
+          visible={loadingVisible}
+          loadedCount={preloadProgress.loaded}
+          totalCount={preloadProgress.total}
+        />
+      )}
 
-      <main>
-        <section
-          id="notice"
-          aria-labelledby="hero-heading"
-          className="py-12 sm:py-16 lg:py-20"
-        >
-          <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-4 sm:px-6 lg:grid-cols-12 lg:gap-14 lg:px-8">
-            <div className="lg:col-span-7">
-              <div className="flex items-center gap-3">
-                <img
-                  src="/assets/previews/srcs-logo.png"
-                  alt="Shri Ram Centennial School crest"
-                  className="h-12 w-12 shrink-0 object-contain sm:h-14 sm:w-14"
-                />
-                <p className="text-xs font-medium uppercase tracking-widest text-brass">
-                  Shri Ram Centennial School, Patna · CBSE Affiliated
-                </p>
-              </div>
+      <div
+        className={`security-blur-target ${
+          securityActive ? 'is-security-blurred' : ''
+        }`}
+        aria-hidden={securityActive || undefined}
+      >
+        <Header onNoticeDownload={handleNoticeDownload} />
 
-              <h1
-                id="hero-heading"
-                className="mt-4 font-serif text-[clamp(2.5rem,4.8vw,4.25rem)] font-semibold leading-[1.06] tracking-tight text-ink [text-wrap:balance]"
-              >
-                Model United Nations 2027 Document Archive
-              </h1>
-
-              <p className="mt-6 max-w-2xl text-base leading-relaxed text-muted sm:text-[1.05rem]">
-                Placeholder archive for the official SRCS MUN 2027 announcement
-                notice, delegate and press passes, and all 13 committee award
-                certificates. Passes and certificates are preview-only; only the
-                announcement notice image is available to download for WhatsApp.
-              </p>
-
-              <div className="mt-7 grid grid-cols-2 gap-x-4 gap-y-2 border-y border-hairline py-4 text-sm text-ink sm:flex sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-2">
-                <span className="font-medium">January 2027</span>
-                <span className="hidden text-muted sm:inline" aria-hidden="true">
-                  ·
-                </span>
-                <span>Class 7 &amp; Above</span>
-                <span className="hidden text-muted sm:inline" aria-hidden="true">
-                  ·
-                </span>
-                <span className="tabular-nums">₹500 per student</span>
-                <span className="hidden text-muted sm:inline" aria-hidden="true">
-                  ·
-                </span>
-                <span>No prior experience needed</span>
-              </div>
-
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-                <a
-                  href={NOTICE_ASSET.downloadSrc}
-                  download={NOTICE_ASSET.downloadFilename}
-                  onClick={handleNoticeDownload}
-                  className="inline-flex min-h-12 w-full items-center justify-center gap-2.5 bg-forest px-6 py-3 text-sm font-medium text-ivory transition-colors hover:bg-forest-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest sm:w-auto"
-                >
-                  <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  Download notice to send on WhatsApp
-                </a>
-
-                <button
-                  type="button"
-                  onClick={() => setLightbox({ mode: 'notice' })}
-                  className="inline-flex min-h-12 w-full items-center justify-center gap-2 border border-hairline bg-ivory px-5 py-3 text-sm font-medium text-ink transition-colors hover:border-forest hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest whitespace-nowrap shrink-0 sm:w-auto"
-                >
-                  <Expand className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  View full notice
-                </button>
-              </div>
-
-              {downloadedNotice && (
-                <p
-                  role="status"
-                  className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-forest"
-                >
-                  <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  Announcement notice download started ({NOTICE_ASSET.downloadFilename})
-                </p>
-              )}
-
-              <dl className="mt-10 grid grid-cols-3 gap-6 border-t border-hairline pt-6">
-                <div>
-                  <dt className="text-xs text-muted">Announcement Notice</dt>
-                  <dd className="mt-1 font-serif text-2xl font-semibold tabular-nums text-ink">
-                    1 Image
-                  </dd>
-                  <dd className="text-xs text-forest">Downloadable</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted">Delegate &amp; Press Passes</dt>
-                  <dd className="mt-1 font-serif text-2xl font-semibold tabular-nums text-ink">
-                    8 Pages
-                  </dd>
-                  <dd className="text-xs text-muted">Preview only</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted">Award Certificates</dt>
-                  <dd className="mt-1 font-serif text-2xl font-semibold tabular-nums text-ink">
-                    13 Pages
-                  </dd>
-                  <dd className="text-xs text-muted">Preview only</dd>
-                </div>
-              </dl>
-            </div>
-
-            <div className="lg:col-span-5">
-              <figure className="border border-hairline bg-ivory p-3 shadow-sm sm:p-4">
-                <button
-                  type="button"
-                  onClick={() => setLightbox({ mode: 'notice' })}
-                  aria-label="Open full-size preview of the SRCS MUN 2027 announcement notice"
-                  className="block w-full overflow-hidden border border-hairline transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-                >
+        <main>
+          <section
+            id="notice"
+            aria-labelledby="hero-heading"
+            className="py-10 sm:py-16 lg:py-20"
+          >
+            <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:gap-14 lg:px-8">
+              <div className="lg:col-span-7">
+                <div className="flex items-center gap-3">
                   <img
-                    src={NOTICE_ASSET.previewSrc}
-                    alt="Shri Ram Centennial School Patna Model United Nations January 2027 Announcement Notice"
-                    referrerPolicy="no-referrer"
-                    className="h-auto w-full object-contain"
+                    src="/assets/previews/srcs-logo.png"
+                    alt="Shri Ram Centennial School crest"
+                    className="h-11 w-11 shrink-0 object-contain sm:h-14 sm:w-14"
                   />
-                </button>
-                <figcaption className="mt-3 flex items-center justify-between gap-3 text-xs text-muted">
-                  <span>{NOTICE_ASSET.title}</span>
-                  <span className="tabular-nums">
-                    {NOTICE_ASSET.fileType} · {NOTICE_ASSET.dimensions}
+                  <p className="text-[11px] font-medium uppercase tracking-widest text-brass sm:text-xs">
+                    Shri Ram Centennial School, Patna · CBSE Affiliated
+                  </p>
+                </div>
+
+                <h1
+                  id="hero-heading"
+                  className="mt-4 font-serif text-[clamp(2.2rem,4.8vw,4.25rem)] font-semibold leading-[1.06] tracking-tight text-ink [text-wrap:balance]"
+                >
+                  Model United Nations 2027 Document Archive
+                </h1>
+
+                <p className="mt-5 max-w-2xl text-sm leading-relaxed text-muted sm:mt-6 sm:text-[1.05rem]">
+                  Official archive for the SRCS MUN 2027 announcement notice,
+                  delegate and press passes, and all 13 committee award
+                  certificates. Passes and certificates are preview-only; only the
+                  announcement notice image can be downloaded or shared for
+                  WhatsApp.
+                </p>
+
+                <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-2 border-y border-hairline py-4 text-sm text-ink sm:mt-7 sm:flex sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-2">
+                  <span className="font-medium">January 2027</span>
+                  <span
+                    className="hidden text-muted sm:inline"
+                    aria-hidden="true"
+                  >
+                    ·
                   </span>
-                </figcaption>
-              </figure>
+                  <span>Class 7 &amp; Above</span>
+                  <span
+                    className="hidden text-muted sm:inline"
+                    aria-hidden="true"
+                  >
+                    ·
+                  </span>
+                  <span className="tabular-nums">₹500 per student</span>
+                  <span
+                    className="hidden text-muted sm:inline"
+                    aria-hidden="true"
+                  >
+                    ·
+                  </span>
+                  <span>No prior experience needed</span>
+                </div>
+
+                <div className="mt-7 flex flex-col gap-3 sm:mt-8 sm:flex-row sm:flex-wrap sm:items-center">
+                  <a
+                    href={NOTICE_ASSET.downloadSrc}
+                    download={NOTICE_ASSET.downloadFilename}
+                    onClick={handleNoticeDownload}
+                    className="inline-flex min-h-12 w-full items-center justify-center gap-2.5 bg-forest px-6 py-3 text-sm font-medium text-ivory transition-colors hover:bg-forest-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest sm:w-auto"
+                  >
+                    <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    Download notice to send on WhatsApp
+                  </a>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleNoticeShare()}
+                    className="inline-flex min-h-12 w-full items-center justify-center gap-2 border border-hairline bg-ivory px-5 py-3 text-sm font-medium text-ink transition-colors hover:border-forest hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest whitespace-nowrap shrink-0 sm:w-auto"
+                  >
+                    <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    Share notice
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setModal({ mode: 'notice' })}
+                    className="inline-flex min-h-12 w-full items-center justify-center gap-2 border border-hairline bg-ivory px-5 py-3 text-sm font-medium text-ink transition-colors hover:border-forest hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest whitespace-nowrap shrink-0 sm:w-auto"
+                  >
+                    <Expand className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    View full notice
+                  </button>
+                </div>
+
+                {noticeStatus && (
+                  <p
+                    role="status"
+                    className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-forest"
+                  >
+                    <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    {noticeStatus}
+                  </p>
+                )}
+
+                <dl className="mt-9 grid grid-cols-3 gap-4 border-t border-hairline pt-6 sm:mt-10 sm:gap-6">
+                  <div>
+                    <dt className="text-[11px] text-muted sm:text-xs">
+                      Announcement Notice
+                    </dt>
+                    <dd className="mt-1 font-serif text-xl font-semibold tabular-nums text-ink sm:text-2xl">
+                      1 Image
+                    </dd>
+                    <dd className="text-[11px] text-forest sm:text-xs">
+                      Downloadable
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] text-muted sm:text-xs">
+                      Delegate &amp; Press Passes
+                    </dt>
+                    <dd className="mt-1 font-serif text-xl font-semibold tabular-nums text-ink sm:text-2xl">
+                      8 Pages
+                    </dd>
+                    <dd className="text-[11px] text-muted sm:text-xs">
+                      View only
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] text-muted sm:text-xs">
+                      Award Certificates
+                    </dt>
+                    <dd className="mt-1 font-serif text-xl font-semibold tabular-nums text-ink sm:text-2xl">
+                      13 Pages
+                    </dd>
+                    <dd className="text-[11px] text-muted sm:text-xs">
+                      View only
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+
+              <div className="lg:col-span-5">
+                <figure className="border border-hairline bg-ivory p-3 shadow-sm sm:p-4">
+                  <button
+                    type="button"
+                    onClick={() => setModal({ mode: 'notice' })}
+                    aria-label="Open full-size preview of the SRCS MUN 2027 announcement notice"
+                    className="block w-full overflow-hidden border border-hairline transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                  >
+                    <img
+                      src={cachedNoticePreview}
+                      alt="Shri Ram Centennial School Patna Model United Nations January 2027 Announcement Notice"
+                      referrerPolicy="no-referrer"
+                      className="h-auto w-full object-contain"
+                    />
+                  </button>
+                  <figcaption className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+                    <span>{NOTICE_ASSET.title}</span>
+                    <span className="tabular-nums">
+                      {NOTICE_ASSET.fileType} · {NOTICE_ASSET.dimensions}
+                    </span>
+                  </figcaption>
+                </figure>
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
 
-        <CommitteesSection />
-        <PassesSection onOpenPass={handleOpenPass} />
-        <CertificatesSection onOpenCertificate={handleOpenCertificate} />
-      </main>
+          <CommitteesSection onOpenCommittee={handleOpenCommittee} />
+          <PassesSection
+            sessionToken={sessionToken}
+            onAuthExpired={() => void requestSession()}
+            onOpenPass={handleOpenPass}
+          />
+          <CertificatesSection
+            sessionToken={sessionToken}
+            onAuthExpired={() => void requestSession()}
+            onOpenCertificate={handleOpenCertificate}
+          />
+        </main>
 
-      <footer className="border-t border-hairline bg-ivory py-12">
-        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 sm:px-6 md:grid-cols-3 lg:px-8">
-          <div className="flex items-start gap-3">
-            <img
-              src="/assets/previews/srcs-logo.png"
-              alt="Shri Ram Centennial School logo"
-              className="h-11 w-11 shrink-0 object-contain"
-            />
+        <footer className="border-t border-hairline bg-ivory py-12">
+          <div className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 sm:px-6 md:grid-cols-3 lg:px-8">
+            <div className="flex items-start gap-3">
+              <img
+                src="/assets/previews/srcs-logo.png"
+                alt="Shri Ram Centennial School logo"
+                className="h-11 w-11 shrink-0 object-contain"
+              />
+              <div>
+                <p className="font-serif text-xl font-semibold text-ink">
+                  Shri Ram Centennial School, Patna
+                </p>
+                <p className="mt-1.5 text-sm leading-relaxed text-muted">
+                  Bhogipur, Near Sahpur, Jaganpura, Patna, Bihar – 804453
+                </p>
+              </div>
+            </div>
+
             <div>
-              <p className="font-serif text-xl font-semibold text-ink">
-                Shri Ram Centennial School, Patna
+              <p className="text-xs font-medium uppercase tracking-widest text-muted">
+                Queries &amp; Contact
               </p>
-              <p className="mt-1.5 text-sm leading-relaxed text-muted">
-                Bhogipur, Near Sahpur, Jaganpura, Patna, Bihar – 804453
+              <p className="mt-2 text-sm text-ink">
+                SRCS MUN Team ·{' '}
+                <a
+                  href="mailto:srcsmun@gmail.com"
+                  className="underline decoration-hairline underline-offset-4 transition-colors hover:text-forest hover:decoration-forest"
+                >
+                  srcsmun@gmail.com
+                </a>
+              </p>
+              <p className="mt-1 text-sm text-muted">
+                www.srcspatna.com · info@srcspatna.com
+              </p>
+            </div>
+
+            <div className="md:text-right">
+              <p className="text-xs font-medium uppercase tracking-widest text-muted">
+                Organising Team
+              </p>
+              <p className="mt-2 text-sm text-ink">
+                Made by Shourya Shree and Team
+              </p>
+              <p className="mt-1 text-xs text-muted">
+                Dates and registration details will be shared soon.
               </p>
             </div>
           </div>
+        </footer>
 
-          <div>
-            <p className="text-xs font-medium uppercase tracking-widest text-muted">
-              Queries &amp; Contact
-            </p>
-            <p className="mt-2 text-sm text-ink">
-              SRCS MUN Team ·{' '}
-              <a
-                href="mailto:srcsmun@gmail.com"
-                className="underline decoration-hairline underline-offset-4 transition-colors hover:text-forest hover:decoration-forest"
-              >
-                srcsmun@gmail.com
-              </a>
-            </p>
-            <p className="mt-1 text-sm text-muted">
-              www.srcspatna.com · info@srcspatna.com
-            </p>
-          </div>
+        <DocumentLightbox
+          view={activeLightboxView}
+          sessionToken={sessionToken}
+          onAuthExpired={() => void requestSession()}
+          onClose={() => setModal(null)}
+          onStepCertificate={handleStepCertificate}
+          onNoticeDownload={handleNoticeDownload}
+          onNoticeShare={() => void handleNoticeShare()}
+        />
+      </div>
 
-          <div className="md:text-right">
-            <p className="text-xs font-medium uppercase tracking-widest text-muted">
-              Organising Team
-            </p>
-            <p className="mt-2 text-sm text-ink">
-              Made by Shourya Shree and Team
-            </p>
-            <p className="mt-1 text-xs text-muted">
-              Dates and registration details will be shared soon.
-            </p>
-          </div>
-        </div>
-      </footer>
-
-      <DocumentLightbox
-        entries={activeEntries}
-        activeIndex={activeIndex}
-        onClose={() => setLightbox(null)}
-        onNavigate={handleNavigate}
-        onNoticeDownload={handleNoticeDownload}
+      <PenguinSecurityOverlay
+        active={securityActive}
+        triggerCount={securityCount}
+        reason={securityReason}
+        onTrigger={handleSecurityTrigger}
+        onRestore={handleSecurityRestore}
       />
     </div>
   );

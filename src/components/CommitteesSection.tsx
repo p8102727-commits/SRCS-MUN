@@ -1,6 +1,11 @@
-import { COMMITTEES } from '../data/munArchive';
+import { Expand } from 'lucide-react';
+import { COMMITTEES, type CommitteeInfo } from '../data/munArchive';
 
-export function CommitteesSection() {
+interface CommitteesSectionProps {
+  onOpenCommittee?: (committee: CommitteeInfo) => void;
+}
+
+export function CommitteesSection({ onOpenCommittee }: CommitteesSectionProps) {
   return (
     <section
       id="committees"
@@ -39,14 +44,28 @@ export function CommitteesSection() {
                 } ${!isBottomRow ? 'md:border-t-0' : 'md:border-t md:border-hairline'}`}
               >
                 <div>
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-                    <span className="font-medium text-forest">
-                      {committee.shortName}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span>{committee.accentLabel}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="tabular-nums">{committee.strength}</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+                      <span className="font-medium text-forest">
+                        {committee.shortName}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>{committee.accentLabel}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="tabular-nums">{committee.strength}</span>
+                    </div>
+
+                    {onOpenCommittee && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenCommittee(committee)}
+                        aria-label={`Open ${committee.fullName} certificate and pass`}
+                        className="inline-flex h-8 items-center gap-1.5 text-xs font-medium text-ink transition-colors hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                      >
+                        <Expand className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>View summary</span>
+                      </button>
+                    )}
                   </div>
 
                   <h3 className="mt-2 font-serif text-2xl font-semibold text-ink sm:text-[1.7rem]">
