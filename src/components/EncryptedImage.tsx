@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { FileText } from 'lucide-react';
-import { archiveImageCache } from '../utils/imagePreloader';
+import { FileText, Loader2 } from 'lucide-react';
 
 interface EncryptedImageProps {
   apiPath: string;
@@ -13,8 +12,8 @@ interface EncryptedImageProps {
 }
 
 /**
- * Renders an archive preview image directly from the background-preloaded
- * in-memory cache so no card or pop-up ever shows a loading preview notice.
+ * Fetches a view-only document preview with an active session token,
+ * renders it via an in-memory Blob URL, and revokes it on unmount.
  */
 export function EncryptedImage({
   apiPath,
@@ -25,47 +24,69 @@ export function EncryptedImage({
   objectFitClassName = 'object-cover',
   onAuthExpired,
 }: EncryptedImageProps) {
-  const [cachedUrl, setCachedUrl] = useState<string | undefined>(() =>
-    archiveImageCache.get(apiPath),
-  );
-  const [failed, setFailed] = useState(false);
+  const [objectUrl, setObjectUrl] = useState<string | null>(null);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
 
   useEffect(() => {
-    const existing = archiveImageCache.get(apiPath);
-    if (existing) {
-      setCachedUrl(existing);
-      setFailed(false);
+    if (!sessionToken) {
+      setStatus('loading');
+      setObjectUrl(null);
       return;
     }
 
-    setCachedUrl(undefined);
-    setFailed(false);
+    let cancelled = false;
+    let createdUrl: string | null = null;
+    const controller = new AbortController();
 
-    const unsubscribe = archiveImageCache.subscribe(() => {
-      const next = archiveImageCache.get(apiPath);
-      if (next) {
-        setCachedUrl(next);
-        setFailed(false);
+    setStatus('loading');
+
+    fetch(apiPath, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${sessionToken}`,
+      },
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (response.status === 401) {
+          onAuthExpired?.();
+          throw new Error('Unauthorized preview session');
+        }
+        if (!response.ok) {
+          throw new Error(`Document request failed (${response.status})`);
+        }
+        return response.blob();
+      })
+      .then((blob) => {
+        if (cancelled) {
+          return;
+        }
+        createdUrl = URL.createObjectURL(blob);
+        setObjectUrl(createdUrl);
+        setStatus('ready');
+      })
+      .catch((error: unknown) => {
+        if (cancelled) {
+          return;
+        }
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          return;
+        }
+        setObjectUrl(null);
+        setStatus('error');
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+      if (createdUrl) {
+        URL.revokeObjectURL(createdUrl);
       }
-    });
-
-    if (sessionToken) {
-      void archiveImageCache
-        .loadOne({ key: apiPath, url: apiPath, requiresAuth: true }, sessionToken)
-        .then((result) => {
-          if (result) {
-            setCachedUrl(result);
-            setFailed(false);
-          } else if (!archiveImageCache.get(apiPath)) {
-            onAuthExpired?.();
-          }
-        });
-    }
-
-    return unsubscribe;
+    };
   }, [apiPath, sessionToken, onAuthExpired]);
 
-  if (failed) {
+  if (status === 'error') {
     return (
       <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-6 text-center text-muted">
         <FileText className="h-8 w-8 stroke-[1.5]" aria-hidden="true" />
@@ -75,22 +96,25 @@ export function EncryptedImage({
     );
   }
 
-  if (!cachedUrl) {
+  if (status === 'loading' || !objectUrl) {
     return (
       <div
-        aria-hidden="true"
-        className="h-full w-full bg-linen"
-      />
+        role="status"
+        aria-label={`Loading ${alt}`}
+        className="flex h-full w-full flex-col items-center justify-center gap-2 bg-linen p-6 text-center text-muted"
+      >
+        <Loader2 className="h-5 w-5 animate-spin text-forest" aria-hidden="true" />
+        <span className="text-xs">Loading preview…</span>
+      </div>
     );
   }
 
   return (
     <img
-      src={cachedUrl}
+      src={objectUrl}
       alt={alt}
       draggable={false}
-      decoding="sync"
-      onError={() => setFailed(true)}
+      decoding="async"
       onContextMenu={(event) => event.preventDefault()}
       onDragStart={(event) => event.preventDefault()}
       className={`h-full w-full select-none ${objectFitClassName} ${className}`}

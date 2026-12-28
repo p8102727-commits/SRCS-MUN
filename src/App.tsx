@@ -11,11 +11,6 @@ import {
   type PassPair,
 } from './data/munArchive';
 import { stepIndex } from './utils/archiveFilter';
-import {
-  INITIAL_PRELOAD_MAX_MS,
-  archiveImageCache,
-  getArchiveAssetDescriptors,
-} from './utils/imagePreloader';
 import { Header } from './components/Header';
 import { CommitteesSection } from './components/CommitteesSection';
 import { PassesSection, type PassFace } from './components/PassesSection';
@@ -25,7 +20,6 @@ import {
   type LightboxView,
 } from './components/DocumentLightbox';
 import { PenguinSecurityOverlay } from './components/PenguinSecurityOverlay';
-import { LoadingNotice } from './components/LoadingNotice';
 
 type ModalState =
   | { mode: 'notice' }
@@ -41,26 +35,12 @@ export default function App() {
   const [modal, setModal] = useState<ModalState>(null);
   const [noticeStatus, setNoticeStatus] = useState<string | null>(null);
   const [sessionToken, setSessionToken] = useState<string | null>(null);
-  const [loadingVisible, setLoadingVisible] = useState(true);
-  const [loadingMounted, setLoadingMounted] = useState(true);
-  const [preloadProgress, setPreloadProgress] = useState(() => ({
-    loaded: 0,
-    total: getArchiveAssetDescriptors().length,
-  }));
   const [securityActive, setSecurityActive] = useState(false);
   const [securityReason, setSecurityReason] = useState('Screenshot detected');
   const [securityCount, setSecurityCount] = useState(0);
   const refreshTimerRef = useRef<number | null>(null);
-  const initialPreloadDoneRef = useRef(false);
 
-  const finishInitialLoading = useCallback(() => {
-    setLoadingVisible(false);
-    window.setTimeout(() => {
-      setLoadingMounted(false);
-    }, 180);
-  }, []);
-
-  const requestSession = useCallback(async (): Promise<string | null> => {
+  const requestSession = useCallback(async () => {
     try {
       const response = await fetch('/api/session', {
         method: 'POST',
@@ -70,11 +50,11 @@ export default function App() {
         },
       });
       if (!response.ok) {
-        return null;
+        return;
       }
       const data = (await response.json()) as SessionPayload;
       if (typeof data.token !== 'string' || typeof data.expiresAt !== 'number') {
-        return null;
+        return;
       }
       setSessionToken(data.token);
 
@@ -85,52 +65,19 @@ export default function App() {
       refreshTimerRef.current = window.setTimeout(() => {
         void requestSession();
       }, msUntilRefresh);
-
-      return data.token;
     } catch {
-      return null;
+      // Preview components show a polite fallback if the session cannot be reached
     }
   }, []);
 
   useEffect(() => {
-    let active = true;
-
-    // Hard ceiling inside the 2-second budget including fade-out
-    const hardTimeoutId = window.setTimeout(() => {
-      if (active) {
-        finishInitialLoading();
-      }
-    }, Math.max(1000, INITIAL_PRELOAD_MAX_MS - 200));
-
-    void (async () => {
-      const token = await requestSession();
-      if (!active || !token || initialPreloadDoneRef.current) {
-        finishInitialLoading();
-        return;
-      }
-      initialPreloadDoneRef.current = true;
-      await archiveImageCache.preloadAll(token, {
-        maxWaitMs: Math.max(1000, INITIAL_PRELOAD_MAX_MS - 200),
-        onProgress: (loaded, total) => {
-          if (active) {
-            setPreloadProgress({ loaded, total });
-          }
-        },
-      });
-      if (active) {
-        window.clearTimeout(hardTimeoutId);
-        finishInitialLoading();
-      }
-    })();
-
+    void requestSession();
     return () => {
-      active = false;
-      window.clearTimeout(hardTimeoutId);
       if (refreshTimerRef.current !== null) {
         window.clearTimeout(refreshTimerRef.current);
       }
     };
-  }, [requestSession, finishInitialLoading]);
+  }, [requestSession]);
 
   const handleNoticeDownload = useCallback(() => {
     setNoticeStatus(
@@ -268,19 +215,8 @@ export default function App() {
     };
   }, [modal]);
 
-  const cachedNoticePreview =
-    archiveImageCache.get(NOTICE_ASSET.previewSrc) ?? NOTICE_ASSET.previewSrc;
-
   return (
     <div className="min-h-screen bg-paper text-ink">
-      {loadingMounted && (
-        <LoadingNotice
-          visible={loadingVisible}
-          loadedCount={preloadProgress.loaded}
-          totalCount={preloadProgress.total}
-        />
-      )}
-
       <div
         className={`security-blur-target ${
           securityActive ? 'is-security-blurred' : ''
@@ -434,7 +370,7 @@ export default function App() {
                     className="block w-full overflow-hidden border border-hairline transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
                   >
                     <img
-                      src={cachedNoticePreview}
+                      src={NOTICE_ASSET.previewSrc}
                       alt="Shri Ram Centennial School Patna Model United Nations January 2027 Announcement Notice"
                       referrerPolicy="no-referrer"
                       className="h-auto w-full object-contain"
