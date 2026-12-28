@@ -1,11 +1,22 @@
+import type { LoadStage } from '../utils/imagePreloader';
+
 interface LoadingNoticeProps {
   visible: boolean;
+  stage: LoadStage;
   loadedCount: number;
   totalCount: number;
 }
 
+const STAGE_COPY: Record<LoadStage, string> = {
+  notice: 'Step 1 of 3 · Loading announcement notice…',
+  passes: 'Step 2 of 3 · Loading committee ID cards…',
+  certificates: 'Step 3 of 3 · Loading award certificates…',
+  complete: 'All archive documents ready',
+};
+
 export function LoadingNotice({
   visible,
+  stage,
   loadedCount,
   totalCount,
 }: LoadingNoticeProps) {
@@ -39,7 +50,7 @@ export function LoadingNotice({
         </h2>
 
         <p className="mt-2 text-xs leading-relaxed text-muted sm:text-sm">
-          Loading official notice, delegate passes, and award certificates…
+          {STAGE_COPY[stage]}
         </p>
 
         <div

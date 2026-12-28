@@ -7,6 +7,7 @@ interface ProtectedPreviewProps {
   aspectClassName?: string;
   objectFitClassName?: string;
   titleFallback: string;
+  allowFetch?: boolean;
   onAuthExpired?: () => void;
 }
 
@@ -17,6 +18,7 @@ export function ProtectedPreview({
   aspectClassName = 'aspect-[1414/1000]',
   objectFitClassName = 'object-contain',
   titleFallback,
+  allowFetch = true,
   onAuthExpired,
 }: ProtectedPreviewProps) {
   return (
@@ -31,6 +33,7 @@ export function ProtectedPreview({
         alt={alt}
         objectFitClassName={objectFitClassName}
         titleFallback={titleFallback}
+        allowFetch={allowFetch}
         onAuthExpired={onAuthExpired}
       />
       <div

@@ -18,12 +18,14 @@ export type PassFace = 'front' | 'back';
 
 interface PassesSectionProps {
   sessionToken: string | null;
+  passesReady: boolean;
   onAuthExpired: () => void;
   onOpenPass: (pass: PassPair, face: PassFace) => void;
 }
 
 export function PassesSection({
   sessionToken,
+  passesReady,
   onAuthExpired,
   onOpenPass,
 }: PassesSectionProps) {
@@ -165,6 +167,7 @@ export function PassesSection({
                     aspectClassName="aspect-[485/306]"
                     objectFitClassName="object-cover"
                     titleFallback={pass.title}
+                    allowFetch={passesReady}
                     onAuthExpired={onAuthExpired}
                   />
                 </button>

@@ -25,7 +25,8 @@ import {
   INITIAL_LOAD_BUDGET_MS,
   MINIMUM_NOTICE_MS,
   collectPreloadTargets,
-  preloadImagesWithBudget,
+  preloadImagesSequential,
+  type LoadStage,
 } from './utils/imagePreloader';
 
 type ModalState =
@@ -41,11 +42,14 @@ interface SessionPayload {
 export default function App() {
   const preloadTargets = useMemo(() => collectPreloadTargets(), []);
   const totalAssetCount =
-    preloadTargets.publicUrls.length + preloadTargets.protectedPaths.length;
+    preloadTargets.noticeUrls.length +
+    preloadTargets.passPaths.length +
+    preloadTargets.certificatePaths.length;
 
   const [modal, setModal] = useState<ModalState>(null);
   const [noticeStatus, setNoticeStatus] = useState<string | null>(null);
   const [sessionToken, setSessionToken] = useState<string | null>(null);
+  const [loadStage, setLoadStage] = useState<LoadStage>('notice');
   const [loadingNoticeVisible, setLoadingNoticeVisible] = useState(true);
   const [loadedAssetCount, setLoadedAssetCount] = useState(0);
   const [noticeRetryCount, setNoticeRetryCount] = useState(0);
@@ -112,18 +116,17 @@ export default function App() {
       const startedAt = performance.now();
 
       void (async () => {
-        const token = await requestSession();
-        if (!active) {
-          return;
-        }
-        await preloadImagesWithBudget({
-          publicUrls: preloadTargets.publicUrls,
-          protectedPaths: preloadTargets.protectedPaths,
-          sessionToken: token,
-          budgetMs: Math.max(
-            200,
-            INITIAL_LOAD_BUDGET_MS - (performance.now() - startedAt),
-          ),
+        await preloadImagesSequential({
+          noticeUrls: preloadTargets.noticeUrls,
+          passPaths: preloadTargets.passPaths,
+          certificatePaths: preloadTargets.certificatePaths,
+          acquireSessionToken: () => requestSession(),
+          budgetMs: INITIAL_LOAD_BUDGET_MS,
+          onStageChange: (stage) => {
+            if (active) {
+              setLoadStage(stage);
+            }
+          },
           onProgress: (progress) => {
             if (active) {
               setLoadedAssetCount(progress.loaded);
@@ -475,11 +478,13 @@ export default function App() {
           <CommitteesSection onOpenCommittee={handleOpenCommittee} />
           <PassesSection
             sessionToken={sessionToken}
+            passesReady={loadStage === 'complete'}
             onAuthExpired={() => void requestSession()}
             onOpenPass={handleOpenPass}
           />
           <CertificatesSection
             sessionToken={sessionToken}
+            certificatesReady={loadStage === 'complete'}
             onAuthExpired={() => void requestSession()}
             onOpenCertificate={handleOpenCertificate}
           />
@@ -556,6 +561,7 @@ export default function App() {
 
       <LoadingNotice
         visible={loadingNoticeVisible}
+        stage={loadStage}
         loadedCount={loadedAssetCount}
         totalCount={totalAssetCount}
       />

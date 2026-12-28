@@ -4,6 +4,7 @@ import {
   UnauthorizedPreviewError,
   getCachedImageUrl,
   loadProtectedImageUrl,
+  subscribeCachedImage,
 } from '../utils/imagePreloader';
 
 interface EncryptedImageProps {
@@ -13,12 +14,13 @@ interface EncryptedImageProps {
   className?: string;
   titleFallback: string;
   objectFitClassName?: string;
+  allowFetch?: boolean;
   onAuthExpired?: () => void;
 }
 
 /**
  * Displays a preloaded or on-demand view-only document preview from the
- * in-memory cache without flashing "Loading preview…" placeholders.
+ * in-memory cache, honoring sequential stage readiness when `allowFetch` is gated.
  */
 export function EncryptedImage({
   apiPath,
@@ -27,6 +29,7 @@ export function EncryptedImage({
   className = '',
   titleFallback,
   objectFitClassName = 'object-cover',
+  allowFetch = true,
   onAuthExpired,
 }: EncryptedImageProps) {
   const [objectUrl, setObjectUrl] = useState<string | null>(() =>
@@ -39,11 +42,15 @@ export function EncryptedImage({
     if (cached) {
       setObjectUrl(cached);
       setHasError(false);
-      return;
     }
 
-    if (!sessionToken) {
-      return;
+    const unsubscribe = subscribeCachedImage(apiPath, (nextUrl) => {
+      setObjectUrl(nextUrl);
+      setHasError(false);
+    });
+
+    if (cached || !allowFetch || !sessionToken) {
+      return unsubscribe;
     }
 
     let cancelled = false;
@@ -74,8 +81,9 @@ export function EncryptedImage({
     return () => {
       cancelled = true;
       controller.abort();
+      unsubscribe();
     };
-  }, [apiPath, sessionToken, onAuthExpired]);
+  }, [apiPath, sessionToken, allowFetch, onAuthExpired]);
 
   if (hasError) {
     return (
@@ -88,12 +96,7 @@ export function EncryptedImage({
   }
 
   if (!objectUrl) {
-    return (
-      <div
-        aria-label={alt}
-        className="h-full w-full bg-linen"
-      />
-    );
+    return <div aria-label={alt} className="h-full w-full bg-linen" />;
   }
 
   return (

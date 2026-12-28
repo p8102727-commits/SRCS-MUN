@@ -196,8 +196,8 @@ export function buildVaultManifest(): VaultEntryMeta[] {
   const entries: VaultEntryMeta[] = [
     {
       key: 'notice:preview',
-      relativeSourcePath: 'notice/notice-preview.jpg',
-      mimeType: 'image/jpeg',
+      relativeSourcePath: 'notice/notice-preview.webp',
+      mimeType: 'image/webp',
       downloadable: false,
     },
     {
@@ -212,8 +212,8 @@ export function buildVaultManifest(): VaultEntryMeta[] {
     const padded = String(p).padStart(2, '0');
     entries.push({
       key: `pass:${p}`,
-      relativeSourcePath: `passes/page-${padded}.jpg`,
-      mimeType: 'image/jpeg',
+      relativeSourcePath: `passes/page-${padded}.webp`,
+      mimeType: 'image/webp',
       downloadable: false,
     });
   }
@@ -222,8 +222,8 @@ export function buildVaultManifest(): VaultEntryMeta[] {
     const padded = String(c).padStart(2, '0');
     entries.push({
       key: `certificate:${c}`,
-      relativeSourcePath: `certificates/page-${padded}.jpg`,
-      mimeType: 'image/jpeg',
+      relativeSourcePath: `certificates/page-${padded}.webp`,
+      mimeType: 'image/webp',
       downloadable: false,
     });
   }
@@ -285,7 +285,18 @@ export class EncryptedDocumentVault {
     let loadedCount = 0;
 
     for (const item of manifest) {
-      const sourcePath = resolveConfinedPath(VAULT_ROOT, item.relativeSourcePath);
+      let sourcePath = resolveConfinedPath(VAULT_ROOT, item.relativeSourcePath);
+      let effectiveMime = item.mimeType;
+
+      if (!fs.existsSync(sourcePath) && item.relativeSourcePath.endsWith('.webp')) {
+        const jpgFallback = item.relativeSourcePath.replace(/\.webp$/i, '.jpg');
+        const fallbackPath = resolveConfinedPath(VAULT_ROOT, jpgFallback);
+        if (fs.existsSync(fallbackPath)) {
+          sourcePath = fallbackPath;
+          effectiveMime = 'image/jpeg';
+        }
+      }
+
       if (!fs.existsSync(sourcePath)) {
         continue;
       }
@@ -309,7 +320,7 @@ export class EncryptedDocumentVault {
 
       this.memoryStore.set(item.key, {
         opaqueId,
-        mimeType: item.mimeType,
+        mimeType: effectiveMime,
         ciphertext: encrypted,
       });
       loadedCount += 1;

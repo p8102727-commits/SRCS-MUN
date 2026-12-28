@@ -29,6 +29,7 @@ import { ProtectedPreview } from './ProtectedPreview';
 
 interface CertificatesSectionProps {
   sessionToken: string | null;
+  certificatesReady: boolean;
   onAuthExpired: () => void;
   onOpenCertificate: (certificate: CertificateItem) => void;
 }
@@ -75,6 +76,7 @@ function computeStageMetrics(width: number): StageMetrics {
 
 export function CertificatesSection({
   sessionToken,
+  certificatesReady,
   onAuthExpired,
   onOpenCertificate,
 }: CertificatesSectionProps) {
@@ -587,6 +589,7 @@ export function CertificatesSection({
                   aspectClassName="aspect-[1414/1000]"
                   objectFitClassName="object-cover"
                   titleFallback={`${cert.committeeShort} · ${cert.award}`}
+                  allowFetch={certificatesReady}
                   onAuthExpired={onAuthExpired}
                 />
               </button>
