@@ -20,6 +20,13 @@ import {
   type LightboxView,
 } from './components/DocumentLightbox';
 import { PenguinSecurityOverlay } from './components/PenguinSecurityOverlay';
+import { LoadingNotice } from './components/LoadingNotice';
+import {
+  INITIAL_LOAD_BUDGET_MS,
+  MINIMUM_NOTICE_MS,
+  collectPreloadTargets,
+  preloadImagesWithBudget,
+} from './utils/imagePreloader';
 
 type ModalState =
   | { mode: 'notice' }
@@ -32,15 +39,23 @@ interface SessionPayload {
 }
 
 export default function App() {
+  const preloadTargets = useMemo(() => collectPreloadTargets(), []);
+  const totalAssetCount =
+    preloadTargets.publicUrls.length + preloadTargets.protectedPaths.length;
+
   const [modal, setModal] = useState<ModalState>(null);
   const [noticeStatus, setNoticeStatus] = useState<string | null>(null);
   const [sessionToken, setSessionToken] = useState<string | null>(null);
+  const [loadingNoticeVisible, setLoadingNoticeVisible] = useState(true);
+  const [loadedAssetCount, setLoadedAssetCount] = useState(0);
+  const [noticeRetryCount, setNoticeRetryCount] = useState(0);
   const [securityActive, setSecurityActive] = useState(false);
   const [securityReason, setSecurityReason] = useState('Screenshot detected');
   const [securityCount, setSecurityCount] = useState(0);
   const refreshTimerRef = useRef<number | null>(null);
+  const initialPreloadStartedRef = useRef(false);
 
-  const requestSession = useCallback(async () => {
+  const requestSession = useCallback(async (attempt = 0): Promise<string | null> => {
     try {
       const response = await fetch('/api/session', {
         method: 'POST',
@@ -50,11 +65,17 @@ export default function App() {
         },
       });
       if (!response.ok) {
-        return;
+        if (attempt < 2) {
+          await new Promise((resolve) =>
+            window.setTimeout(resolve, 250 * (attempt + 1)),
+          );
+          return requestSession(attempt + 1);
+        }
+        return null;
       }
       const data = (await response.json()) as SessionPayload;
       if (typeof data.token !== 'string' || typeof data.expiresAt !== 'number') {
-        return;
+        return null;
       }
       setSessionToken(data.token);
 
@@ -65,19 +86,71 @@ export default function App() {
       refreshTimerRef.current = window.setTimeout(() => {
         void requestSession();
       }, msUntilRefresh);
+
+      return data.token;
     } catch {
-      // Preview components show a polite fallback if the session cannot be reached
+      if (attempt < 2) {
+        await new Promise((resolve) =>
+          window.setTimeout(resolve, 250 * (attempt + 1)),
+        );
+        return requestSession(attempt + 1);
+      }
+      return null;
     }
   }, []);
 
   useEffect(() => {
-    void requestSession();
+    let active = true;
+    const hardStopTimer = window.setTimeout(() => {
+      if (active) {
+        setLoadingNoticeVisible(false);
+      }
+    }, INITIAL_LOAD_BUDGET_MS);
+
+    if (!initialPreloadStartedRef.current) {
+      initialPreloadStartedRef.current = true;
+      const startedAt = performance.now();
+
+      void (async () => {
+        const token = await requestSession();
+        if (!active) {
+          return;
+        }
+        await preloadImagesWithBudget({
+          publicUrls: preloadTargets.publicUrls,
+          protectedPaths: preloadTargets.protectedPaths,
+          sessionToken: token,
+          budgetMs: Math.max(
+            200,
+            INITIAL_LOAD_BUDGET_MS - (performance.now() - startedAt),
+          ),
+          onProgress: (progress) => {
+            if (active) {
+              setLoadedAssetCount(progress.loaded);
+            }
+          },
+        });
+
+        const elapsed = performance.now() - startedAt;
+        if (elapsed < MINIMUM_NOTICE_MS) {
+          await new Promise((resolve) =>
+            window.setTimeout(resolve, MINIMUM_NOTICE_MS - elapsed),
+          );
+        }
+        if (active) {
+          setLoadingNoticeVisible(false);
+        }
+      })();
+    }
+
     return () => {
+      active = false;
+      window.clearTimeout(hardStopTimer);
       if (refreshTimerRef.current !== null) {
         window.clearTimeout(refreshTimerRef.current);
       }
     };
-  }, [requestSession]);
+  }, [preloadTargets, requestSession]);
 
   const handleNoticeDownload = useCallback(() => {
     setNoticeStatus(
@@ -370,9 +443,21 @@ export default function App() {
                     className="block w-full overflow-hidden border border-hairline transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
                   >
                     <img
-                      src={NOTICE_ASSET.previewSrc}
+                      src={
+                        noticeRetryCount > 0
+                          ? `${NOTICE_ASSET.previewSrc}?retry=${noticeRetryCount}`
+                          : NOTICE_ASSET.previewSrc
+                      }
                       alt="Shri Ram Centennial School Patna Model United Nations January 2027 Announcement Notice"
                       referrerPolicy="no-referrer"
+                      decoding="async"
+                      onError={() => {
+                        if (noticeRetryCount < 2) {
+                          window.setTimeout(() => {
+                            setNoticeRetryCount((c) => c + 1);
+                          }, 400);
+                        }
+                      }}
                       className="h-auto w-full object-contain"
                     />
                   </button>
@@ -467,6 +552,12 @@ export default function App() {
         reason={securityReason}
         onTrigger={handleSecurityTrigger}
         onRestore={handleSecurityRestore}
+      />
+
+      <LoadingNotice
+        visible={loadingNoticeVisible}
+        loadedCount={loadedAssetCount}
+        totalCount={totalAssetCount}
       />
     </div>
   );

@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export type ProtectedKind = 'pass' | 'certificate';
 
@@ -8,13 +9,52 @@ const IV_LENGTH = 12;
 const AUTH_TAG_LENGTH = 16;
 const TOKEN_TTL_MS = 1000 * 60 * 30; // 30 minutes
 
-const VAULT_ROOT = path.resolve(process.cwd(), 'private-vault');
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+export function resolveVaultRoot(): string {
+  const candidates = [
+    path.resolve(__dirname, '..', 'private-vault'),
+    path.resolve(process.cwd(), 'private-vault'),
+    path.resolve(__dirname, 'private-vault'),
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) {
+      return candidate;
+    }
+  }
+  return candidates[0];
+}
+
+const VAULT_ROOT = resolveVaultRoot();
 const ENCRYPTED_DIR = path.resolve(VAULT_ROOT, 'encrypted');
 
 export interface EncryptedBlobRecord {
   opaqueId: string;
   mimeType: string;
   ciphertext: Buffer;
+}
+
+function deriveRuntimeFallbackKey(purpose: string): Buffer {
+  const hash = crypto.createHash('sha256');
+  hash.update(purpose, 'utf8');
+  hash.update(
+    process.env.K_REVISION ??
+      process.env.VERCEL_DEPLOYMENT_ID ??
+      process.env.VERCEL_URL ??
+      'local-runtime',
+    'utf8',
+  );
+  const manifest = buildVaultManifest();
+  for (const item of manifest) {
+    try {
+      const stat = fs.statSync(resolveConfinedPath(VAULT_ROOT, item.relativeSourcePath));
+      hash.update(`${item.key}:${stat.size}`, 'utf8');
+    } catch {
+      hash.update(item.key, 'utf8');
+    }
+  }
+  return hash.digest();
 }
 
 /**
@@ -215,20 +255,32 @@ export class EncryptedDocumentVault {
   private readonly memoryStore = new Map<string, EncryptedBlobRecord>();
 
   constructor(options?: { encryptionSecret?: string; signingSecret?: string }) {
-    this.encryptionKey = deriveEncryptionKey(
-      options?.encryptionSecret ?? process.env.DOCUMENT_ENCRYPTION_KEY,
-    );
-    this.signingKey = deriveEncryptionKey(
-      options?.signingSecret ?? process.env.SESSION_SIGNING_SECRET,
-    );
+    const encSecret = options?.encryptionSecret ?? process.env.DOCUMENT_ENCRYPTION_KEY;
+    const signSecret = options?.signingSecret ?? process.env.SESSION_SIGNING_SECRET;
+
+    this.encryptionKey =
+      encSecret && encSecret.trim().length > 0
+        ? deriveEncryptionKey(encSecret)
+        : deriveRuntimeFallbackKey('document-encryption');
+    this.signingKey =
+      signSecret && signSecret.trim().length > 0
+        ? deriveEncryptionKey(signSecret)
+        : deriveRuntimeFallbackKey('session-signing');
   }
 
   /**
    * Loads all allowed documents from private-vault/ and encrypts every single
-   * source with AES-256-GCM at startup (storing encrypted blobs on disk + memory).
+   * source with AES-256-GCM at startup (storing encrypted blobs in memory and
+   * optionally on disk when writable).
    */
   public initialize(): number {
-    fs.mkdirSync(ENCRYPTED_DIR, { recursive: true });
+    let canWriteDisk = true;
+    try {
+      fs.mkdirSync(ENCRYPTED_DIR, { recursive: true });
+    } catch {
+      canWriteDisk = false;
+    }
+
     const manifest = buildVaultManifest();
     let loadedCount = 0;
 
@@ -246,8 +298,14 @@ export class EncryptedDocumentVault {
         .digest('hex')
         .slice(0, 32);
 
-      const encPath = resolveConfinedPath(ENCRYPTED_DIR, `${opaqueId}.enc`);
-      fs.writeFileSync(encPath, encrypted);
+      if (canWriteDisk) {
+        try {
+          const encPath = resolveConfinedPath(ENCRYPTED_DIR, `${opaqueId}.enc`);
+          fs.writeFileSync(encPath, encrypted);
+        } catch {
+          canWriteDisk = false;
+        }
+      }
 
       this.memoryStore.set(item.key, {
         opaqueId,
