@@ -117,7 +117,7 @@ export const COMMITTEES: CommitteeInfo[] = [
       'Evaluating the legislative roadmap for a nationwide Uniform Civil Code (UCC) under Article 44, balancing gender justice and personal laws',
     executiveBoard: [
       { role: 'Chairperson', name: 'Shourya Agarwal' },
-      { role: 'Vice Chairperson', name: 'Pihu Singh' },
+      { role: 'Vice Chairperson', name: '(still waiting)' },
     ],
     passTitle: 'Official Member Pass',
     accentLabel: 'National Legislature',
@@ -290,7 +290,7 @@ export const CERTIFICATES: CertificateItem[] = [
     committeeShort: 'JPC',
     previewSrc: '/assets/previews/certificates/page-07.jpg',
     alt: 'Joint Parliamentary Committee Best Delegate certificate preview',
-    signatories: 'Shourya Agarwal · Principal · Pihu Singh',
+    signatories: 'Shourya Agarwal · Principal · (still waiting)',
     downloadable: false,
   },
   {
@@ -303,7 +303,7 @@ export const CERTIFICATES: CertificateItem[] = [
     committeeShort: 'JPC',
     previewSrc: '/assets/previews/certificates/page-08.jpg',
     alt: 'Joint Parliamentary Committee High Commodation certificate preview',
-    signatories: 'Shourya Agarwal · Principal · Pihu Singh',
+    signatories: 'Shourya Agarwal · Principal · (still waiting)',
     downloadable: false,
   },
   {
@@ -316,7 +316,7 @@ export const CERTIFICATES: CertificateItem[] = [
     committeeShort: 'JPC',
     previewSrc: '/assets/previews/certificates/page-09.jpg',
     alt: 'Joint Parliamentary Committee Special Mention certificate preview',
-    signatories: 'Shourya Agarwal · Principal · Pihu Singh',
+    signatories: 'Shourya Agarwal · Principal · (still waiting)',
     downloadable: false,
   },
   {
