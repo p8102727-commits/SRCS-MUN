@@ -20,12 +20,12 @@ describe('imagePreloader', () => {
     assert.equal(INITIAL_LOAD_BUDGET_MS, 2000);
   });
 
-  it('collects notice, 8 pass faces (fronts first), and 13 certificates without duplicates', () => {
+  it('collects notice, 8 pass faces (fronts first), and 17 certificates without duplicates', () => {
     const targets = collectPreloadTargets();
     assert.equal(targets.noticeUrls.length, 2);
     assert.equal(targets.passPaths.length, 8);
-    assert.equal(targets.certificatePaths.length, 13);
-    assert.equal(new Set(targets.protectedPaths).size, 21);
+    assert.equal(targets.certificatePaths.length, 17);
+    assert.equal(new Set(targets.protectedPaths).size, 8 + 17);
     assert.deepEqual(targets.passPaths.slice(0, 4), [
       '/api/documents/protected/pass/1',
       '/api/documents/protected/pass/3',

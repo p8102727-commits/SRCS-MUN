@@ -218,7 +218,7 @@ export function buildVaultManifest(): VaultEntryMeta[] {
     });
   }
 
-  for (let c = 1; c <= 13; c += 1) {
+  for (let c = 1; c <= 17; c += 1) {
     const padded = String(c).padStart(2, '0');
     entries.push({
       key: `certificate:${c}`,
@@ -242,7 +242,7 @@ export function resolveProtectedKey(kind: string, pageRaw: string): string | nul
     return null;
   }
   const page = Number(pageRaw);
-  const maxPage = kind === 'pass' ? 8 : 13;
+  const maxPage = kind === 'pass' ? 8 : 17;
   if (!Number.isInteger(page) || page < 1 || page > maxPage) {
     return null;
   }

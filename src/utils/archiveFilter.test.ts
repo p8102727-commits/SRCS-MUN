@@ -24,18 +24,18 @@ test('only the announcement notice image is downloadable', () => {
   assert.ok(PASS_PAIRS.every((pass) => pass.downloadable === false));
 });
 
-test('certificate catalog matches all 13 PDF pages and committee counts', () => {
+test('certificate catalog matches all 17 PDF pages and committee counts', () => {
   assert.equal(CERTIFICATES.length, ARCHIVE_PDF_COUNTS.certificatePages);
   const counts = countByCommittee(CERTIFICATES);
-  assert.equal(counts.all, 13);
-  assert.equal(counts.unw, 3);
-  assert.equal(counts.unsc, 3);
-  assert.equal(counts.jpc, 3);
-  assert.equal(counts.ip, 4);
+  assert.equal(counts.all, 17);
+  assert.equal(counts.unw, 4);
+  assert.equal(counts.unsc, 4);
+  assert.equal(counts.jpc, 4);
+  assert.equal(counts.ip, 5);
 
-  assert.equal(filterByCommittee(CERTIFICATES, 'unw').length, 3);
-  assert.equal(filterByCommittee(CERTIFICATES, 'ip').length, 4);
-  assert.equal(filterByCommittee(CERTIFICATES, 'all').length, 13);
+  assert.equal(filterByCommittee(CERTIFICATES, 'unw').length, 4);
+  assert.equal(filterByCommittee(CERTIFICATES, 'ip').length, 5);
+  assert.equal(filterByCommittee(CERTIFICATES, 'all').length, 17);
 });
 
 test('pass pairs represent all 8 PDF pages (4 front/back pairs)', () => {

@@ -284,12 +284,6 @@ export function CertificatesSection({
       if (itemCount <= 1) {
         return;
       }
-      // Allow interactive buttons inside cards to receive direct clicks
-      const target = event.target as HTMLElement | null;
-      if (target && target.closest('button') && event.pointerType === 'mouse') {
-        // Still allow mouse drag starting on image/card button; click suppression handles drag vs tap
-      }
-      tweenRef.current = null;
       suppressClickRef.current = false;
       dragRef.current = {
         active: true,
@@ -298,7 +292,6 @@ export function CertificatesSection({
         startOffset: offsetRef.current,
         movedPx: 0,
       };
-      event.currentTarget.setPointerCapture(event.pointerId);
     },
     [itemCount],
   );
@@ -311,8 +304,17 @@ export function CertificatesSection({
       }
       const dx = event.clientX - drag.startX;
       drag.movedPx = Math.max(drag.movedPx, Math.abs(dx));
-      if (drag.movedPx > 8) {
-        suppressClickRef.current = true;
+      if (drag.movedPx <= 8) {
+        return;
+      }
+      tweenRef.current = null;
+      suppressClickRef.current = true;
+      if (!event.currentTarget.hasPointerCapture(event.pointerId)) {
+        try {
+          event.currentTarget.setPointerCapture(event.pointerId);
+        } catch {
+          // Ignore if pointer already released
+        }
       }
       const next = normalizeLoopOffset(
         drag.startOffset - dx / metricsRef.current.stride,
@@ -434,7 +436,7 @@ export function CertificatesSection({
               id="certificates-heading"
               className="mt-2 font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl [text-wrap:balance]"
             >
-              All 13 Award Certificate Templates
+              All 17 Award &amp; Participation Certificates
             </h2>
             <p className="mt-2 flex items-center gap-1.5 text-sm text-muted">
               <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

@@ -71,12 +71,12 @@ describe('cryptoVault', () => {
     assert.equal(resolveProtectedKey('pass', '../1'), null);
 
     assert.equal(resolveProtectedKey('certificate', '1'), 'certificate:1');
-    assert.equal(resolveProtectedKey('certificate', '13'), 'certificate:13');
-    assert.equal(resolveProtectedKey('certificate', '14'), null);
+    assert.equal(resolveProtectedKey('certificate', '17'), 'certificate:17');
+    assert.equal(resolveProtectedKey('certificate', '18'), null);
     assert.equal(resolveProtectedKey('notice', '1'), null);
 
     const manifest = buildVaultManifest();
-    assert.equal(manifest.length, 2 + 8 + 13);
+    assert.equal(manifest.length, 2 + 8 + 17);
     assert.equal(manifest.filter((item) => item.downloadable).length, 1);
     assert.equal(manifest.find((item) => item.downloadable)?.key, 'notice:download');
   });

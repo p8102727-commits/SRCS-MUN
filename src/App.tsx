@@ -329,10 +329,10 @@ export default function App() {
 
                 <p className="mt-5 max-w-2xl text-sm leading-relaxed text-muted sm:mt-6 sm:text-[1.05rem]">
                   Official archive for the SRCS MUN 2027 announcement notice,
-                  delegate and press passes, and all 13 committee award
-                  certificates. Passes and certificates are preview-only; only the
-                  announcement notice image can be downloaded or shared for
-                  WhatsApp.
+                  delegate and press passes, and all 17 committee award and
+                  participation certificates. Passes and certificates are
+                  preview-only; only the announcement notice image can be
+                  downloaded or shared for WhatsApp.
                 </p>
 
                 <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-2 border-y border-hairline py-4 text-sm text-ink sm:mt-7 sm:flex sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-2">
@@ -425,10 +425,10 @@ export default function App() {
                   </div>
                   <div>
                     <dt className="text-[11px] text-muted sm:text-xs">
-                      Award Certificates
+                      Committee Certificates
                     </dt>
                     <dd className="mt-1 font-serif text-xl font-semibold tabular-nums text-ink sm:text-2xl">
-                      13 Pages
+                      17 Pages
                     </dd>
                     <dd className="text-[11px] text-muted sm:text-xs">
                       View only
