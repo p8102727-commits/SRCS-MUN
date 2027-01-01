@@ -46,8 +46,11 @@ export interface PassPair {
   shareable: false;
 }
 
+export type CertificateCategory = 'award' | 'participation';
+
 export interface CertificateItem {
   kind: 'certificate';
+  category: CertificateCategory;
   id: string;
   committeeId: CommitteeId;
   pageNumber: number;
@@ -209,9 +212,10 @@ export const PASS_PAIRS: PassPair[] = [
   },
 ];
 
-export const CERTIFICATES: CertificateItem[] = [
+export const AWARD_CERTIFICATES: CertificateItem[] = [
   {
     kind: 'certificate',
+    category: 'award',
     id: 'cert-01',
     committeeId: 'unw',
     pageNumber: 1,
@@ -226,6 +230,7 @@ export const CERTIFICATES: CertificateItem[] = [
   },
   {
     kind: 'certificate',
+    category: 'award',
     id: 'cert-02',
     committeeId: 'unw',
     pageNumber: 2,
@@ -240,6 +245,7 @@ export const CERTIFICATES: CertificateItem[] = [
   },
   {
     kind: 'certificate',
+    category: 'award',
     id: 'cert-03',
     committeeId: 'unw',
     pageNumber: 3,
@@ -254,6 +260,7 @@ export const CERTIFICATES: CertificateItem[] = [
   },
   {
     kind: 'certificate',
+    category: 'award',
     id: 'cert-04',
     committeeId: 'unsc',
     pageNumber: 4,
@@ -268,6 +275,7 @@ export const CERTIFICATES: CertificateItem[] = [
   },
   {
     kind: 'certificate',
+    category: 'award',
     id: 'cert-05',
     committeeId: 'unsc',
     pageNumber: 5,
@@ -282,6 +290,7 @@ export const CERTIFICATES: CertificateItem[] = [
   },
   {
     kind: 'certificate',
+    category: 'award',
     id: 'cert-06',
     committeeId: 'unsc',
     pageNumber: 6,
@@ -296,6 +305,7 @@ export const CERTIFICATES: CertificateItem[] = [
   },
   {
     kind: 'certificate',
+    category: 'award',
     id: 'cert-07',
     committeeId: 'jpc',
     pageNumber: 7,
@@ -310,6 +320,7 @@ export const CERTIFICATES: CertificateItem[] = [
   },
   {
     kind: 'certificate',
+    category: 'award',
     id: 'cert-08',
     committeeId: 'jpc',
     pageNumber: 8,
@@ -324,6 +335,7 @@ export const CERTIFICATES: CertificateItem[] = [
   },
   {
     kind: 'certificate',
+    category: 'award',
     id: 'cert-09',
     committeeId: 'jpc',
     pageNumber: 9,
@@ -338,6 +350,7 @@ export const CERTIFICATES: CertificateItem[] = [
   },
   {
     kind: 'certificate',
+    category: 'award',
     id: 'cert-10',
     committeeId: 'ip',
     pageNumber: 10,
@@ -352,6 +365,7 @@ export const CERTIFICATES: CertificateItem[] = [
   },
   {
     kind: 'certificate',
+    category: 'award',
     id: 'cert-11',
     committeeId: 'ip',
     pageNumber: 11,
@@ -366,6 +380,7 @@ export const CERTIFICATES: CertificateItem[] = [
   },
   {
     kind: 'certificate',
+    category: 'award',
     id: 'cert-12',
     committeeId: 'ip',
     pageNumber: 12,
@@ -380,6 +395,7 @@ export const CERTIFICATES: CertificateItem[] = [
   },
   {
     kind: 'certificate',
+    category: 'award',
     id: 'cert-13',
     committeeId: 'ip',
     pageNumber: 13,
@@ -392,8 +408,12 @@ export const CERTIFICATES: CertificateItem[] = [
     downloadable: false,
     shareable: false,
   },
+];
+
+export const PARTICIPATION_CERTIFICATES: CertificateItem[] = [
   {
     kind: 'certificate',
+    category: 'participation',
     id: 'cert-14',
     committeeId: 'unsc',
     pageNumber: 14,
@@ -408,6 +428,7 @@ export const CERTIFICATES: CertificateItem[] = [
   },
   {
     kind: 'certificate',
+    category: 'participation',
     id: 'cert-15',
     committeeId: 'unw',
     pageNumber: 15,
@@ -422,6 +443,7 @@ export const CERTIFICATES: CertificateItem[] = [
   },
   {
     kind: 'certificate',
+    category: 'participation',
     id: 'cert-16',
     committeeId: 'jpc',
     pageNumber: 16,
@@ -436,6 +458,7 @@ export const CERTIFICATES: CertificateItem[] = [
   },
   {
     kind: 'certificate',
+    category: 'participation',
     id: 'cert-17',
     committeeId: 'ip',
     pageNumber: 17,
@@ -450,7 +473,14 @@ export const CERTIFICATES: CertificateItem[] = [
   },
 ];
 
+export const CERTIFICATES: CertificateItem[] = [
+  ...AWARD_CERTIFICATES,
+  ...PARTICIPATION_CERTIFICATES,
+];
+
 export const ARCHIVE_PDF_COUNTS = {
+  awardCertificatePages: 13,
+  participationCertificatePages: 4,
   certificatePages: 17,
   passPages: 8,
 } as const;

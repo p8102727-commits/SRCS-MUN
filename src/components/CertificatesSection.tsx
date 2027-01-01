@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import {
   ARCHIVE_PDF_COUNTS,
-  CERTIFICATES,
+  AWARD_CERTIFICATES,
   COMMITTEE_FILTERS,
   type CertificateItem,
   type CommitteeFilter,
@@ -117,8 +117,8 @@ export function CertificatesSection({
   });
   const suppressClickRef = useRef(false);
 
-  const counts = countByCommittee(CERTIFICATES);
-  const visibleCertificates = filterByCommittee(CERTIFICATES, filter);
+  const counts = countByCommittee(AWARD_CERTIFICATES);
+  const visibleCertificates = filterByCommittee(AWARD_CERTIFICATES, filter);
   const itemCount = visibleCertificates.length;
 
   useEffect(() => {
@@ -430,18 +430,18 @@ export function CertificatesSection({
         <div className="flex flex-col gap-6 border-b border-hairline pb-8 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <p className="text-xs font-medium uppercase tracking-widest text-brass">
-              03 · Committee Certificates · View Only
+              03 · Award Certificates · View Only
             </p>
             <h2
               id="certificates-heading"
               className="mt-2 font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl [text-wrap:balance]"
             >
-              All 17 Award &amp; Participation Certificates
+              All 13 Committee Award Certificates
             </h2>
             <p className="mt-2 flex items-center gap-1.5 text-sm text-muted">
               <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>
-                Continuous infinite showcase of custom A3 print proofs.
+                Continuous infinite showcase of custom A3 award templates.
                 Downloads and sharing are disabled.
               </span>
             </p>
@@ -604,7 +604,7 @@ export function CertificatesSection({
                     <span className="tabular-nums">
                       {formatPageLabel(
                         cert.pageNumber,
-                        ARCHIVE_PDF_COUNTS.certificatePages,
+                        ARCHIVE_PDF_COUNTS.awardCertificatePages,
                       )}
                     </span>
                   </p>

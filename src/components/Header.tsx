@@ -9,7 +9,8 @@ const NAV_LINKS = [
   { href: '#notice', label: 'Notice' },
   { href: '#committees', label: 'Committees' },
   { href: '#passes', label: 'Passes' },
-  { href: '#certificates', label: 'Certificates' },
+  { href: '#certificates', label: 'Awards' },
+  { href: '#participation', label: 'Participation' },
 ] as const;
 
 export function Header({ onNoticeDownload }: HeaderProps) {
@@ -60,13 +61,13 @@ export function Header({ onNoticeDownload }: HeaderProps) {
       {/* Compact single-row mobile navigation */}
       <nav
         aria-label="Mobile section navigation"
-        className="no-scrollbar flex items-center justify-between gap-2 overflow-x-auto border-t border-hairline/70 px-4 py-2 text-xs font-medium text-muted md:hidden"
+        className="no-scrollbar flex items-center justify-between gap-1 overflow-x-auto border-t border-hairline/70 px-3 py-2 text-[11px] font-medium text-muted md:hidden"
       >
         {NAV_LINKS.map((link) => (
           <a
             key={link.href}
             href={link.href}
-            className="rounded-none px-2 py-1 whitespace-nowrap shrink-0 transition-colors hover:text-ink"
+            className="rounded-none px-1.5 py-1 whitespace-nowrap shrink-0 transition-colors hover:text-ink"
           >
             {link.label}
           </a>

@@ -15,6 +15,7 @@ import { Header } from './components/Header';
 import { CommitteesSection } from './components/CommitteesSection';
 import { PassesSection, type PassFace } from './components/PassesSection';
 import { CertificatesSection } from './components/CertificatesSection';
+import { ParticipationCertificatesSection } from './components/ParticipationCertificatesSection';
 import {
   DocumentLightbox,
   type LightboxView,
@@ -329,7 +330,7 @@ export default function App() {
 
                 <p className="mt-5 max-w-2xl text-sm leading-relaxed text-muted sm:mt-6 sm:text-[1.05rem]">
                   Official archive for the SRCS MUN 2027 announcement notice,
-                  delegate and press passes, and all 17 committee award and
+                  delegate and press passes, 13 award certificates, and 4
                   participation certificates. Passes and certificates are
                   preview-only; only the announcement notice image can be
                   downloaded or shared for WhatsApp.
@@ -400,7 +401,7 @@ export default function App() {
                   </p>
                 )}
 
-                <dl className="mt-9 grid grid-cols-3 gap-4 border-t border-hairline pt-6 sm:mt-10 sm:gap-6">
+                <dl className="mt-9 grid grid-cols-2 gap-4 border-t border-hairline pt-6 sm:mt-10 sm:grid-cols-4 sm:gap-6">
                   <div>
                     <dt className="text-[11px] text-muted sm:text-xs">
                       Announcement Notice
@@ -425,10 +426,21 @@ export default function App() {
                   </div>
                   <div>
                     <dt className="text-[11px] text-muted sm:text-xs">
-                      Committee Certificates
+                      Award Certificates
                     </dt>
                     <dd className="mt-1 font-serif text-xl font-semibold tabular-nums text-ink sm:text-2xl">
-                      17 Pages
+                      13 Pages
+                    </dd>
+                    <dd className="text-[11px] text-muted sm:text-xs">
+                      View only
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] text-muted sm:text-xs">
+                      Participation Certificates
+                    </dt>
+                    <dd className="mt-1 font-serif text-xl font-semibold tabular-nums text-ink sm:text-2xl">
+                      4 Pages
                     </dd>
                     <dd className="text-[11px] text-muted sm:text-xs">
                       View only
@@ -488,9 +500,15 @@ export default function App() {
             onAuthExpired={() => void requestSession()}
             onOpenCertificate={handleOpenCertificate}
           />
+          <ParticipationCertificatesSection
+            sessionToken={sessionToken}
+            certificatesReady={loadStage === 'complete'}
+            onAuthExpired={() => void requestSession()}
+            onOpenCertificate={handleOpenCertificate}
+          />
         </main>
 
-        <footer className="border-t border-hairline bg-ivory py-12">
+        <footer className="border-t border-hairline bg-paper py-12">
           <div className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 sm:px-6 md:grid-cols-3 lg:px-8">
             <div className="flex items-start gap-3">
               <img
